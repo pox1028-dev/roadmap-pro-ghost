@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Roadmap Pro（含計算器 + 下三路規則 + Ghost）</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0f172a">
+<style>
+  :root{ --bg:#0f172a; --card:#0b1220; --muted:#94a3b8; --grid:#d1d5db; --grid-dark:#334155; --red:#e11d48; --blue:#2563eb; --green:#10b981; }
+  *{box-sizing:border-box}
+  body{margin:0; background:var(--bg); color:#e5e7eb; font-family:"Microsoft JhengHei",system-ui,-apple-system,ui-sans-serif,Segoe UI,Roboto,Noto Sans TC,Arial}
+  header{padding:12px 16px; background:linear-gradient(180deg,rgba(11,18,32,.95),rgba(11,18,32,.85)); border-bottom:1px solid #1f2937; position:sticky; top:0; z-index:50}
+  .wrap{max-width:1900px; margin:0 auto; padding:16px}
+  .row{display:flex; align-items:center; gap:10px; flex-wrap:wrap}
+  .grow{flex:1}
+  button, select{appearance:none; border:0; border-radius:10px; padding:10px 14px; font-weight:600; color:#fff; cursor:pointer; box-shadow:0 8px 20px rgba(0,0,0,.25); transition:.2s transform ease}
+  button:active{transform:translateY(1px)}
+  .btn-b{background:var(--red)} .btn-p{background:var(--blue)} .btn-t{background:var(--green)} .btn-c{background:#64748b}
+  .btn-pair{background:#374151} .btn-on{background:#22c55e}
+  .panel{background:#111827; border:1px solid #1f2937; border-radius:12px; padding:12px; margin-bottom:16px; box-shadow:0 10px 30px rgba(0,0,0,.25)}
+  .panel h3{margin:2px 0 10px 6px; font-size:14px; color:#cbd5e1; letter-spacing:.3px}
+  .stats{display:flex; gap:16px; align-items:center; flex-wrap:wrap; padding:8px 10px; background:#0b1220; border:1px solid #243042; border-radius:10px}
+  .stat{display:flex; align-items:center; gap:8px; font-size:14px}
+  .dot{width:10px; height:10px; border-radius:50%}
+  .dot.red{background:var(--red)} .dot.blue{background:var(--blue)} .dot.green{background:var(--green)}
+  .road{ background:#fff; border-radius:10px; padding:8px; border:1px solid var(--grid-dark); overflow:auto; }
+  .cell{ width:28px; height:28px; border:1px solid var(--grid); position:relative; }
+  .grid{ display:grid; gap:0; }
+  .disc{ border-radius:50%; width:22px; height:22px; position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); }
+  .disc.red{ background:var(--red) } .disc.blue{ background:var(--blue) }
+  .tieMark{ position:absolute; right:2px; top:2px; width:8px; height:8px; background:var(--green); border-radius:50%; box-shadow:0 0 0 2px #fff; }
+  .ring{ position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:22px; height:22px; border-radius:50%; box-shadow: inset 0 0 0 3px var(--blue); opacity:1; }
+  .ring.red{ box-shadow: inset 0 0 0 3px var(--red); }
+  .tiny{ position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:10px; height:10px; border-radius:50%; background:var(--blue); opacity:1; }
+  .tiny.red{ background:var(--red); }
+  .slash::before{ content:""; position:absolute; left:50%; top:50%; width:2px; height:18px; transform:translate(-50%,-50%) rotate(45deg); background:var(--blue); opacity:1; }
+  .slash.red::before{ background:var(--red); }
+  .ghost{ opacity:.35 !important; filter:saturate(130%); }
+  .bead{ position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:24px; height:24px; border-radius:50%; background:#fff; border:2px solid var(--grid-dark); display:flex; align-items:center; justify-content:center; font-weight:700; }
+  .bead.red{ border-color:var(--red); color:var(--red) }
+  .bead.blue{ border-color:var(--blue); color:var(--blue) }
+  .bead.green{ border-color:var(--green); color:var(--green) }
+  .beadTieDot{ position:absolute; right:2px; top:2px; width:8px; height:8px; border-radius:50%; background:var(--green); box-shadow:0 0 0 2px #fff; }
+  .two{ display:grid; grid-template-columns: 1.35fr 1fr; gap:18px; }
+  iframe{ width:100%; height:calc(100vh - 140px); border:1px solid #1f2937; border-radius:12px; background:#0b1220 }
+  .bottom3{ display:grid; grid-template-columns: repeat(3, 1fr); gap:16px }
+  @media (max-width: 1200px){ .two{ grid-template-columns: 1fr } iframe{ height:60vh } .bottom3{ grid-template-columns: 1fr } }
+  .controls{display:flex; gap:8px; flex-wrap:wrap; align-items:center}
+  .seg{display:flex; gap:6px; background:#0b1220; border:1px solid #243042; padding:6px; border-radius:10px}
+  .seg label{font-size:12px; color:#cbd5e1}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="row">
+      <div class="controls">
+        <button class="btn-b" onclick="add('B')">莊</button>
+        <button class="btn-p" onclick="add('P')">閒</button>
+        <button class="btn-t" onclick="add('T')">和</button>
+        <button class="btn-pair" onclick="togglePair('B')">莊對</button>
+        <button class="btn-pair" onclick="togglePair('P')">閒對</button>
+        <button class="btn-c" onclick="undo()">復原</button>
+        <button class="btn-c" onclick="clearAll()">清除</button>
+        <button id="autoBtn" class="btn-c" onclick="toggleAuto()">自動帶入：關</button>
+      </div>
+      <div class="grow"></div>
+      <div class="controls">
+        <div class="seg">
+          <label>比較法：</label>
+          <select id="compareMode" onchange="render()">
+            <option value="standard">標準（空格視為不存在）</option>
+            <option value="strict">嚴格（空格視為中斷）</option>
+          </select>
+        </div>
+        <div class="seg">
+          <label>和局處理：</label>
+          <select id="tieMode" onchange="render()">
+            <option value="ignore">忽略（不落子）</option>
+            <option value="break">視為斷列</option>
+          </select>
+        </div>
+        <div class="seg">
+          <label><input type="checkbox" id="ghostChk" checked onchange="render()"> 顯示 Ghost 預測</label>
+        </div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<div class="wrap two">
+  <div>
+    <div class="panel">
+      <h3>珠盤路（6×25）</h3>
+      <div class="road"><div id="bead" class="grid"></div></div>
+    </div>
+    <div class="panel">
+      <h3>大路（6×32）</h3>
+      <div class="road"><div id="main" class="grid"></div></div>
+    </div>
+    <div class="bottom3">
+      <div class="panel">
+        <h3>大眼仔路（6×20）</h3>
+        <div class="road"><div id="big" class="grid"></div></div>
+      </div>
+      <div class="panel">
+        <h3>小路（6×20）</h3>
+        <div class="road"><div id="small" class="grid"></div></div>
+      </div>
+      <div class="panel">
+        <h3>蟑螂路（6×20）</h3>
+        <div class="road"><div id="roach" class="grid"></div></div>
+      </div>
+    </div>
+  </div>
+  <iframe id="calc" src="https://pox1028-dev.github.io/baccarat-pwa/?v=42-offline" title="百家樂勝率計算器"></iframe>
+</div>
+
+<script>
+  // ===== Sizes =====
+  const ROWS=6, BEAD_COLS=25, MAIN_COLS=32, DER_COLS=20;
+  const LS_KEY="roadmap_pro_full_dashboard_ghost_v1";
+  let hands=JSON.parse(localStorage.getItem(LS_KEY)||"[]");
+  let lastPos=null,lastColor=null;
+  const setGrid=(el,cols)=>{ el.style.gridTemplateColumns=`repeat(${cols}, 28px)`; el.style.gridTemplateRows=`repeat(${ROWS}, 28px)`; };
+  ['bead','main','big','small','roach'].forEach((id)=>{ setGrid(document.getElementById(id), id==='bead'?BEAD_COLS:(id==='main'?MAIN_COLS:DER_COLS)); });
+  const getCompareMode=()=>document.getElementById('compareMode').value;
+  const getTieMode=()=>document.getElementById('tieMode').value;
+  const ghostOn=()=>document.getElementById('ghostChk').checked;
+
+  function persist(){ localStorage.setItem(LS_KEY, JSON.stringify(hands)); }
+  function add(x){ hands.push({res:x,bp:false,pp:false}); persist(); render(); }
+  function undo(){ hands.pop(); persist(); render(); }
+  function clearAll(){ if(confirm('確認清除全部？')){ hands=[]; persist(); render(); } }
+  function togglePair(w){
+    for(let i=hands.length-1;i>=0;i--){
+      if(hands[i].res!=='T'){
+        if(w==='B') hands[i].bp=!hands[i].bp;
+        if(w==='P') hands[i].pp=!hands[i].pp;
+        break;
+      }
+    } persist(); render();
+  }
+
+  function render(){
+    const tieMode=getTieMode();
+    let seq = hands.map(h=>h.res);
+    if(tieMode==='break'){ // tie breaks column on big road
+      seq = seq.map((v,i)=> v==='T'?'X':v); // X used to force break inside builder
+    }
+    paintBead(hands.map(h=>h.res));
+    const mainGrid=buildMainGrid(seq);
+    paintMain(mainGrid);
+    const cols=extractCols(mainGrid);
+    paintDerived('big', buildDerived(cols,2,getCompareMode()),'ring',DER_COLS);
+    paintDerived('small', buildDerived(cols,3,getCompareMode()),'tiny',DER_COLS);
+    paintDerived('roach', buildDerived(cols,4,getCompareMode()),'slash',DER_COLS);
+    if(ghostOn()) paintGhost(cols);
+  }
+
+  // ===== Bead =====
+  function paintBead(seq){
+    const root=document.getElementById('bead'); root.innerHTML='';
+    const grid = Array.from({length:ROWS},()=>Array(BEAD_COLS).fill(''));
+    let r=0,c=0;
+    for(const v of seq){
+      grid[r][c]=v; r++; if(r>=ROWS){ r=0;c++; if(c>=BEAD_COLS) break; }
+    }
+    for(let rr=0; rr<ROWS; rr++){
+      for(let cc=0; cc<BEAD_COLS; cc++){
+        const cell=document.createElement('div'); cell.className='cell';
+        const v=grid[rr][cc];
+        if(v){
+          const bead=document.createElement('div'); bead.className='bead '+(v==='B'?'red':v==='P'?'blue':'green'); bead.textContent=(v==='B'?'莊':v==='P'?'閒':'和'); cell.appendChild(bead);
+          const idx=rr+cc*ROWS; if(seq[idx+1]==='T'){ const dot=document.createElement('div'); dot.className='beadTieDot'; cell.appendChild(dot); }
+        }
+        root.appendChild(cell);
+      }
+    }
+  }
+
+  // ===== Big Road builder =====
+  function buildMainGrid(list){
+    const grid=Array.from({length:ROWS},()=>Array(MAIN_COLS).fill(''));
+    let row=0,col=0; lastPos=null; lastColor=null;
+    for(const r of list){
+      if(r==='T'){ if(lastPos){ grid[lastPos.row][lastPos.col]+='T'; } continue; }
+      if(r==='X'){ // tie as break
+        if(lastPos){ row=0; col=lastPos.col+1; while(col<MAIN_COLS && grid[row][col]) col++; lastColor=null; }
+        continue;
+      }
+      if(!lastColor){ grid[row][col]=r; lastColor=r; lastPos={row,col}; continue; }
+      if(r===lastColor){
+        if(lastPos.row+1<ROWS && !grid[lastPos.row+1][lastPos.col]){ row=lastPos.row+1; col=lastPos.col; }
+        else{ row=lastPos.row; col=lastPos.col+1; while(col<MAIN_COLS && grid[row][col]) col++; }
+      }else{
+        row=0; col=lastPos.col+1; while(col<MAIN_COLS && grid[row][col]) col++; lastColor=r;
+      }
+      if(col<MAIN_COLS){ grid[row][col]=r; lastPos={row,col}; }
+    }
+    return grid;
+  }
+  function paintMain(grid){
+    const root=document.getElementById('main'); root.innerHTML='';
+    for(let r=0;r<ROWS;r++){
+      for(let c=0;c<MAIN_COLS;c++){
+        const v=grid[r][c]; const cell=document.createElement('div'); cell.className='cell';
+        if(v.includes('B')||v.includes('P')){ const disc=document.createElement('div'); disc.className='disc '+(v.includes('B')?'red':'blue'); cell.appendChild(disc); }
+        if(v.includes('T')){ const t=document.createElement('div'); t.className='tieMark'; cell.appendChild(t); }
+        root.appendChild(cell);
+      }
+    }
+  }
+  function extractCols(grid){
+    const cols=[]; for(let c=0;c<MAIN_COLS;c++){ const col=[]; for(let r=0;r<ROWS;r++){ const v=grid[r][c]; if(v.includes('B')||v.includes('P')) col.push(v); } if(col.length) cols.push(col); }
+    return cols;
+  }
+
+  // ===== Derived rules with modes =====
+  function buildDerived(cols, offset, mode){
+    const out=[];
+    for(let c=1;c<cols.length;c++){
+      const cur=cols[c];
+      for(let r=offset-1;r<cur.length;r++){
+        const leftHas = (cols[c-1] && (mode==='standard' ? cols[c-1][r-1]!==undefined : !!cols[c-1][r-1]));
+        const refIdx = c - offset;
+        const refHas  = (cols[refIdx] && (mode==='standard' ? cols[refIdx][r-1]!==undefined : !!cols[refIdx][r-1]));
+        out.push( (leftHas===refHas)?'R':'B' );
+      }
+    }
+    return out;
+  }
+  function paintDerived(id,arr,style,colsCount){
+    const root=document.getElementById(id); root.innerHTML=''; const max=ROWS*colsCount;
+    for(let i=0;i<max;i++){ const cell=document.createElement('div'); cell.className='cell'; const v=arr[i];
+      if(v){ if(style==='ring'){ const el=document.createElement('div'); el.className='ring'+(v==='R'?' red':''); cell.appendChild(el); }
+        else if(style==='tiny'){ const el=document.createElement('div'); el.className='tiny'+(v==='R'?' red':''); cell.appendChild(el); }
+        else if(style==='slash'){ cell.className+=' slash'+(v==='R'?' red':''); } }
+      root.appendChild(cell);
+    }
+  }
+
+  // ===== Ghost prediction =====
+  function paintGhost(cols){
+    const seqB = hands.map(h=>h.res).concat('B');
+    const seqP = hands.map(h=>h.res).concat('P');
+    const tieMode=getTieMode(), cmp=getCompareMode();
+    const ghostFor = (seq)=>{
+      const s = (tieMode==='break')? seq.map(v=>v==='T'?'X':v) : seq;
+      const g = buildMainGrid(s);
+      const c = extractCols(g);
+      return {
+        big: buildDerived(c,2,cmp),
+        small: buildDerived(c,3,cmp),
+        roach: buildDerived(c,4,cmp)
+      };
+    };
+    const cur = { big:[], small:[], roach:[] };
+    const nowGrid = buildMainGrid((tieMode==='break')? hands.map(h=>h.res).map(v=>v==='T'?'X':v) : hands.map(h=>h.res));
+    const nowCols = extractCols(nowGrid);
+    cur.big = buildDerived(nowCols,2,cmp);
+    cur.small = buildDerived(nowCols,3,cmp);
+    cur.roach = buildDerived(nowCols,4,cmp);
+
+    const nextB=ghostFor(seqB), nextP=ghostFor(seqP);
+    // place ghost on the first new point index
+    const show = (id, before, afterB, afterP, style)=>{
+      const root=document.getElementById(id);
+      const idxB = afterB.length-1;
+      const idxP = afterP.length-1;
+      if(afterB.length>before.length){ // there is a new point
+        const i = afterB.length-1;
+        const cell = root.children[i];
+        if(cell){
+          if(style==='ring'){ const el=document.createElement('div'); el.className='ring '+(afterB[i]==='R'?'red ':'')+'ghost'; cell.appendChild(el); }
+          else if(style==='tiny'){ const el=document.createElement('div'); el.className='tiny '+(afterB[i]==='R'?'red ':'')+'ghost'; cell.appendChild(el); }
+          else if(style==='slash'){ const ghost=document.createElement('div'); ghost.className='ghost'; cell.appendChild(ghost); cell.className += (afterB[i]==='R'?' slash red':' slash'); }
+        }
+      }
+      if(afterP.length>before.length){
+        const i = afterP.length-1;
+        const cell = root.children[i];
+        if(cell){
+          if(style==='ring'){ const el=document.createElement('div'); el.className='ring '+(afterP[i]==='R'?'':'')+' ghost'; if(afterP[i]==='R') el.className+=' red'; cell.appendChild(el); }
+          else if(style==='tiny'){ const el=document.createElement('div'); el.className='tiny '+(afterP[i]==='R'?'red ':'')+'ghost'; cell.appendChild(el); }
+          else if(style==='slash'){ const ghost=document.createElement('div'); ghost.className='ghost'; cell.appendChild(ghost); cell.className += (afterP[i]==='R'?' slash red':' slash'); }
+        }
+      }
+    };
+    show('big', cur.big, nextB.big, nextP.big, 'ring');
+    show('small', cur.small, nextB.small, nextP.small, 'tiny');
+    show('roach', cur.roach, nextB.roach, nextP.roach, 'slash');
+  }
+
+  // ===== Auto adopt from right panel =====
+  const calcFrame=document.getElementById('calc'); let autoOn=false, lastUsed=-1;
+  function toggleAuto(){ autoOn=!autoOn; document.getElementById('autoBtn').textContent='自動帶入：'+(autoOn?'開':'關'); document.getElementById('autoBtn').classList.toggle('btn-on', autoOn); }
+  function readUsed(){ try{ const text = calcFrame.contentWindow.document.body.innerText || ''; const m=/總計已扣\s*[:：]?\s*(\d+)\s*張/.exec(text) || /Used\D*(\d+)/i.exec(text); return m?parseInt(m[1],10):-1; }catch(e){ return -1; } }
+  function readPick(){
+    try{
+      const text = calcFrame.contentWindow.document.body.innerText || '';
+      const b = (/Banker\D+(\d+(?:\.\d+)?)%/.exec(text) || /莊[^\d]*(\d+(?:\.\d+)?)%/.exec(text));
+      const p = (/Player\D+(\d+(?:\.\d+)?)%/.exec(text) || /閒[^\d]*(\d+(?:\.\d+)?)%/.exec(text));
+      const t = (/Tie\D+(\d+(?:\.\d+)?)%/.exec(text)    || /和[^\d]*(\d+(?:\.\d+)?)%/.exec(text));
+      if(b&&p&&t){
+        const arr=[{k:'B',v:parseFloat(b[1])},{k:'P',v:parseFloat(p[1])},{k:'T',v:parseFloat(t[1])}];
+        arr.sort((a,b)=>b.v-a.v); return arr[0].k;
+      }
+    }catch(e){}
+    return '';
+  }
+  setInterval(()=>{
+    if(!autoOn) return;
+    const used=readUsed();
+    if(used>0 && used!==lastUsed){
+      lastUsed=used;
+      const pick=readPick();
+      if(pick) add(pick);
+    }
+  }, 1000);
+
+  render();
+</script>
+</body>
+</html>
